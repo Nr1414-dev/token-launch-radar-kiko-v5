@@ -26,9 +26,12 @@
     if (v == null || !isFinite(v)) return '—';
     return (v * 100).toFixed(d == null ? 1 : d) + '%';
   }
+  // change_7d is already in PERCENT in the snapshot (kit input/README.md:
+  // "12.5 is +12.5%"). Do NOT multiply by 100 — that printed -219% for a
+  // -2.2% move (blind-mock judge 6 caught it, 9 Dec).
   function chg(v) {
     if (v == null || !isFinite(v)) return '—';
-    return (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+    return (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
   }
   function ageStr(days) {
     if (days == null) return '—';
@@ -161,7 +164,7 @@
 
   // ---------------------------------------------------------------- detail view
   function scatterSvg(r) {
-    var W = 520, H = 300, pad = 34;
+    var W = 520, H = 250, pad = 34;
     var pts = R.fit_points;
     var xs = pts.map(function (p) { return Math.log10(p.tvl_usd); });
     var ys = pts.map(function (p) { return Math.log10(p.mcap_usd); });
@@ -218,9 +221,9 @@
       '<tr><td>Guarded peer multiple (' + esc(r.model.peer_source) + ', n=' + r.model.peer_count + ')</td><td class="num">×' + num(r.model.peer_multiple, 3) + ' — evidence only, not blended</td></tr>' +
       '<tr><td>Descriptive band rate (' + esc(r.odds_band) + ')</td><td class="num">' + pct(r.band_rate) + ' — for comparison, not used</td></tr>' +
       '</table>';
-    var peers = '<table><tr><th>Peer</th><th class="num">Multiple</th></tr>' +
-      r.model.peer_examples.map(function (e) { return '<tr><td>' + esc(e) + '</td><td class="num">—</td></tr>'; }).join('') + '</table>' +
-      '<p class="sub">' + esc(r.model.peer_note) + ' Category multiple ×' + num(r.model.peer_multiple, 3) + (r.model.peer_raw_median == null ? '' : ' (raw median ×' + num(r.model.peer_raw_median, 3) + ')') + ', ' + r.model.peer_count + ' peers.</p>';
+    var peers = '<table><tr><th>Peer</th><th>Category</th><th class="num">Multiple</th></tr>' +
+      r.model.peer_examples.map(function (e) { return '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.category) + '</td><td class="num">×' + num(e.multiple, 3) + '</td></tr>'; }).join('') + '</table>' +
+      '<p class="sub">' + esc(r.model.peer_note) + ' Category multiple ×' + num(r.model.peer_multiple, 3) + (r.model.peer_raw_median == null ? '' : ' (raw median ×' + num(r.model.peer_raw_median, 3) + ')') + ', ' + r.model.peer_count + ' peers. Listed: same-category peers first, then the nearest priced peers by size.</p>';
     var farm = '<table>' +
       '<tr><td>Capital (tier by category)</td><td class="num">$' + num(fc.capital_usd, 0) + '</td></tr>' +
       '<tr><td>Gas: ' + fc.tx_total + ' tx × $' + num(fc.gas_per_tx_usd, 2) + ' (' + esc(fc.gas_chain) + ')' + (fc.gas_status === 'unknown' ? ' — chain not in the gas table, gas NOT costed' : '') + '</td><td class="num">' + (fc.gas_total_usd == null ? 'unknown' : '$' + num(fc.gas_total_usd, 2)) + '</td></tr>' +
@@ -258,16 +261,16 @@
       '<h2>' + esc(r.name) + ' ' + pill(r.verdict) + '</h2>' +
       '<p class="lede">Rank #' + r.rank + ' of ' + R.board_size + ' · ' + esc(r.slug) + ' · ' + esc(r.category || 'no category') + ' · ' + esc(r.chains.join(', ')) + ' · TVL ' + money(r.tvl_usd) + ' · age ' + ageStr(r.age_days) + (r.watchlist ? ' · WATCHLIST' : '') + (r.integrity.length ? ' · flags: ' + esc(r.integrity.join(', ')) : ' · no integrity flags') + '</p>' +
       '<div class="grid"><div class="card"><h3>How the figure is made</h3>' + how + '</div>' +
-      '<div class="card"><h3>Nearest priced peers</h3>' + peers + '</div></div>' +
-      '<div class="grid"><div class="card"><h3>Size curve — where it sits</h3>' + scatterSvg(r) + '</div>' +
-      '<div class="card"><h3>Farm verdict</h3>' + farm + '</div></div>' +
-      '<div class="grid"><div class="card"><h3>Sensitivity — net/hour</h3>' + sens + '<p class="sub">Rows scale the airdrop share, columns scale the gas. The centre cell is the published figure.</p></div>' +
-      '<div class="card"><h3>Break-even &amp; exit trigger</h3><table>' +
+      '<div class="card"><h3>Farm plan — ' + r.farm_steps.length + ' steps, ' + fc.total_minutes + ' min, ' + fc.tx_total + ' tx</h3>' + steps + '</div></div>' +
+      '<div class="grid"><div class="card"><h3>Nearest priced peers</h3>' + peers + '</div>' +
+      '<div class="card"><h3>Size curve — where it sits</h3>' + scatterSvg(r) + '</div></div>' +
+      '<div class="grid"><div class="card"><h3>Farm verdict</h3>' + farm + '</div>' +
+      '<div class="card"><h3>Sensitivity — net/hour</h3>' + sens + '<p class="sub">Rows scale the airdrop share, columns scale the gas. The centre cell is the published figure.</p></div></div>' +
+      '<div class="grid"><div class="card"><h3>Break-even &amp; exit trigger</h3><table>' +
       '<tr><td>Break-even drop share</td><td class="num">' + beShare.toExponential(2) + ' (published 1.00e-5)</td></tr>' +
       '<tr><td>Break-even implied value</td><td class="num">' + money(beImplied) + ' (published ' + money(r.implied_value_usd) + ')</td></tr>' +
       '<tr><td>Exit trigger</td><td class="num">Exit if the implied value falls below ' + money(beImplied) + ', or gas per tx rises above $' + num((fc.modelled_drop_usd - fc.capital_usd - fc.tbill_cost_usd) / Math.max(fc.tx_total, 1), 2) + '.</td></tr>' +
-      '</table></div></div>' +
-      '<div class="grid"><div class="card"><h3>Farm plan — ' + r.farm_steps.length + ' steps, ' + fc.total_minutes + ' min, ' + fc.tx_total + ' tx</h3>' + steps + '</div>' +
+      '</table></div>' +
       '<div class="card"><h3>Formula as code</h3><pre class="formula">' + esc(formula) + '</pre></div></div>' +
       '<footer>Model v5 · config ' + esc(R.config) + ' · board sha256 ' + esc(R.board_checksum.slice(0, 12)) + '… · recompute from snapshot.json (as_of ' + esc(R.as_of) + ').</footer></div>';
     app.innerHTML = html;
