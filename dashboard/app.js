@@ -85,12 +85,13 @@
 
   function accounting() {
     var total = R.accounting.total;
-    var ranked = R.accounting.ranked, live = R.accounting.live_token, un = R.accounting.unranked_pre_token;
+    var ranked = R.accounting.ranked, live = R.accounting.live_token, nomcap = R.accounting.token_no_mcap, un = R.accounting.unranked_pre_token;
     return '<div class="acct">' +
       '<div class="a1" style="width:' + (ranked / total * 100).toFixed(1) + '%">' + ranked + ' ranked</div>' +
       '<div class="a2" style="width:' + (live / total * 100).toFixed(1) + '%">' + live + ' live-token</div>' +
+      '<div class="a4" style="width:' + (nomcap / total * 100).toFixed(1) + '%">' + nomcap + ' token, no mcap</div>' +
       '<div class="a3" style="width:' + (un / total * 100).toFixed(1) + '%">' + un + ' unranked</div></div>' +
-      '<p class="acct-legend">' + total + ' protocols in the snapshot = ' + ranked + ' ranked pre-token + ' + live + ' live-token (' + R.accounting.token_no_mcap + ' of them carry a token but record no market cap) + ' + un + ' unranked pre-token. The board ranks the ' + ranked + '; the live set is the evidence it is priced from.</p>';
+      '<p class="acct-legend">' + total + ' protocols in the snapshot = ' + ranked + ' ranked pre-token + ' + live + ' live-token (with a market cap) + ' + nomcap + ' with a token but no market cap + ' + un + ' unranked pre-token. The board ranks the ' + ranked + '; the live set is the evidence it is priced from.</p>';
   }
 
   function evidenceTables() {
@@ -221,18 +222,21 @@
       '<tr><td>Guarded peer multiple (' + esc(r.model.peer_source) + ', n=' + r.model.peer_count + ')</td><td class="num">×' + num(r.model.peer_multiple, 3) + ' — evidence only, not blended</td></tr>' +
       '<tr><td>Descriptive band rate (' + esc(r.odds_band) + ')</td><td class="num">' + pct(r.band_rate) + ' — for comparison, not used</td></tr>' +
       '</table>';
+    how += '<p class="sub">Fitted odds vs band rate: the fitted odds predict whether a protocol records a token at all (a gecko_id or symbol — 416 of 758 protocols, 55%). A band rate counts the protocols in one age×TVL cell that already trade (market cap &gt; 0 — 128 of 758, 17% overall). Different outcomes on different bases, so the two numbers for one row are not meant to agree.</p>';
     var peers = '<table><tr><th>Peer</th><th>Category</th><th class="num">Multiple</th></tr>' +
       r.model.peer_examples.map(function (e) { return '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.category) + '</td><td class="num">×' + num(e.multiple, 3) + '</td></tr>'; }).join('') + '</table>' +
       '<p class="sub">' + esc(r.model.peer_note) + ' Category multiple ×' + num(r.model.peer_multiple, 3) + (r.model.peer_raw_median == null ? '' : ' (raw median ×' + num(r.model.peer_raw_median, 3) + ')') + ', ' + r.model.peer_count + ' peers. Listed: same-category peers first, then the nearest priced peers by size.</p>';
+    var gasDeriv = fc.gas_total_usd == null ? 'gas unknown, not costed' : '$' + num(fc.gas_total_usd, 2) + ' gas';
     var farm = '<table>' +
       '<tr><td>Capital (tier by category)</td><td class="num">$' + num(fc.capital_usd, 0) + '</td></tr>' +
       '<tr><td>Gas: ' + fc.tx_total + ' tx × $' + num(fc.gas_per_tx_usd, 2) + ' (' + esc(fc.gas_chain) + ')' + (fc.gas_status === 'unknown' ? ' — chain not in the gas table, gas NOT costed' : '') + '</td><td class="num">' + (fc.gas_total_usd == null ? 'unknown' : '$' + num(fc.gas_total_usd, 2)) + '</td></tr>' +
       '<tr><td>Total cost</td><td class="num">$' + num(fc.total_cost_usd, 2) + '</td></tr>' +
       '<tr><td>Modelled drop (share 1e-5 × implied ' + money(r.implied_value_usd) + ')</td><td class="num">$' + num(fc.modelled_drop_usd, 2) + '</td></tr>' +
-      '<tr><td>Net of fees (drop − total cost)</td><td class="num">$' + num(fc.net_of_fees_usd, 2) + '</td></tr>' +
+      '<tr><td>Net of fees (drop − gas; capital is returned, not spent)</td><td class="num">$' + num(fc.net_of_fees_usd, 2) + '</td></tr>' +
       '<tr><td>Hold ' + fc.hold_days + ' days · T-bill cost 4.0%/yr</td><td class="num">$' + num(fc.tbill_cost_usd, 2) + '</td></tr>' +
       '<tr><td>Net after T-bill</td><td class="num">$' + num(fc.net_after_tbill_usd, 2) + '</td></tr>' +
       '<tr><td>Net per hour (' + fc.total_minutes + ' min of work)</td><td class="num"><b>$' + num(fc.net_per_hour_usd, 0) + '/h</b></td></tr>' +
+      '<tr><td>Net/hour — how it is derived</td><td class="num">($' + num(fc.modelled_drop_usd, 2) + ' drop − ' + gasDeriv + ' − $' + num(fc.tbill_cost_usd, 2) + ' T-bill) ÷ ' + num(fc.total_hours, 2) + ' h = $' + num(fc.net_per_hour_usd, 0) + '/h</td></tr>' +
       '<tr><td>Verdict (FARM &gt; $25/h · MARGINAL &gt; $0/h)</td><td class="num">' + pill(r.verdict) + '</td></tr></table>';
     var shares = [0.5, 1, 2], gases = [0.5, 1, 2];
     var sens = '<table><tr><th>Drop share \\ gas</th>' + gases.map(function (g) { return '<th class="num">×' + g + '</th>'; }).join('') + '</tr>' +
